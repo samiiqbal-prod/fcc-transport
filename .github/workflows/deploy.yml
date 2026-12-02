@@ -1,0 +1,62 @@
+
+name: Deploy FCCP Transport
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fccp-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, Linux, X64]
+
+    steps:
+      - name: Deploy Laravel application
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          APP_DIR="/home/administrator/sysadmin/fccp-transport"
+          BACKUP_DIR="/home/administrator/fccp-backups"
+
+          cd "$APP_DIR"
+
+          echo "Checking production files..."
+          test -s .env
+          test -s database/database.sqlite
+
+          echo "Creating SQLite backup..."
+          mkdir -p "$BACKUP_DIR"
+          chmod 700 "$BACKUP_DIR"
+
+          BACKUP_FILE="$BACKUP_DIR/database-$(date +%Y%m%d-%H%M%S).sqlite"
+          sqlite3 "$APP_DIR/database/database.sqlite" ".backup '$BACKUP_FILE'"
+          test -s "$BACKUP_FILE"
+
+          echo "Updating application source..."
+          git fetch origin main
+          git reset --hard origin/main
+
+          echo "Installing PHP dependencies..."
+          composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+
+          echo "Installing frontend dependencies..."
+          npm ci
+          npm run build
+
+          echo "Refreshing Laravel application..."
+          php artisan optimize:clear
+          php artisan migrate --force
+          php artisan config:cache
+          php artisan view:cache
+
+          echo "Deployment completed successfully!"
+          echo "Database backup: $BACKUP_FILE"
