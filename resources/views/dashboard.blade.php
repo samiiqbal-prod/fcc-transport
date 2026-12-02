@@ -141,7 +141,7 @@
                     @empty
                         <tr>
                             <td colspan="6" class="py-10 px-4 text-center text-xs text-slate-400">
-                                No trips found for your role yet.
+                                No trips found for your role yet - CI/CD deployment test.
                             </td>
                         </tr>
                     @endforelse
